@@ -1,11 +1,8 @@
-package operation;
+package Operation;
 
+import Model.*;
 import java.util.*;
 import java.io.*;
-
-import model.User;
-import model.Customer;
-import model.Admin;
 
 import org.json.JSONObject;
 
@@ -22,8 +19,9 @@ public class UserOperation {
 
     public boolean validateUsername(String username) {
         if (username == null) {
-    return false;
-}
+        return false;
+    }
+
         return username.matches("[a-zA-Z_]{5,}");
     } 
 
@@ -40,7 +38,7 @@ public class UserOperation {
     boolean hasDigit = password.matches("(?s).*[0-9].*");
 
     return validLength && hasLetter && hasDigit;
-}
+    }
 
     public String generateUniqueUserId() {
 
