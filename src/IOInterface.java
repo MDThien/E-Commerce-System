@@ -1,8 +1,8 @@
+import Model.User;
 import java.util.Scanner;
 import java.util.Arrays;
 import java.util.List;
 
-import model.User;
 import org.json.JSONObject;
 import org.json.JSONException;
 
@@ -19,6 +19,11 @@ public class IOInterface {
 
     public static IOInterface getInstance() {
         return instance;
+    }
+
+    public String readLine(String message) {
+        System.out.print(message);
+        return scanner.nextLine().trim();
     }
 
     public String[] getUserInput(
