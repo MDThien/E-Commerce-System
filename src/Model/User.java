@@ -1,5 +1,9 @@
-package model;
+package Model;
+
+import org.json.JSONObject;
+
 public abstract class User {
+    
     private String userId;
     private String userName;
     private String userPassword;
@@ -63,12 +67,12 @@ public abstract class User {
     
     @Override
     public String toString() {
-        return "{" +
-                "\"user_id\":\"" + userId + "\"" +
-                ", \"user_name\": \"" + userName + '\"' +
-                ", \"user_password\": \"" + userPassword + '\"' +
-                ", \"user_register_time\": \"" + userRegisterTime + '\"' +
-                ", \"user_role\": \"" + userRole + '\"' +
-                '}';
+        JSONObject json = new JSONObject();
+        json.put("user_id", getUserId() == null ? JSONObject.NULL : getUserId());
+        json.put("user_name", getUserName() == null ? JSONObject.NULL : getUserName());
+        json.put("user_password", getUserPassword() == null ? JSONObject.NULL : getUserPassword());
+        json.put("user_register_time", getUserRegisterTime() == null ? JSONObject.NULL : getUserRegisterTime());
+        json.put("user_role", getUserRole() == null ? JSONObject.NULL : getUserRole());
+        return json.toString();
     }
 }
