@@ -1,14 +1,17 @@
-package model;
+package Model;
+
+import org.json.JSONObject;
 
 public class Customer extends User {
- private String userEmail;
- private String userMobile;
 
- public Customer(String userId, String userName, String userPassword, String userRegisterTime, String userRole, String userEmail, String userMobile) {
-     super(userId, userName, userPassword, userRegisterTime, userRole);
-     this.userEmail = userEmail;
-     this.userMobile = userMobile;
- }
+    private String userEmail;
+    private String userMobile;
+
+    public Customer(String userId, String userName, String userPassword, String userRegisterTime, String userRole, String userEmail, String userMobile) {
+        super(userId, userName, userPassword, userRegisterTime, userRole);
+        this.userEmail = userEmail;
+        this.userMobile = userMobile;
+    }
 
     public Customer() {
         super();
@@ -34,14 +37,9 @@ public class Customer extends User {
 
     @Override
     public String toString() {
-        return "{" +
-                "\"user_id\": \"" + getUserId() + "\"" +
-                ", \"user_name\": \"" + getUserName() + '\"' +
-                ", \"user_password\": \"" + getUserPassword() + '\"' +
-                ", \"user_register_time\": \"" + getUserRegisterTime() + '\"' +
-                ", \"user_role\": \"" + getUserRole() + '\"' +
-                ", \"user_email\": \"" + userEmail + '\"' +
-                ", \"user_mobile\": \"" + userMobile + '\"' +
-                '}';
+        JSONObject json = new JSONObject(super.toString());
+        json.put("user_email", getUserEmail() == null ? JSONObject.NULL : getUserEmail());
+        json.put("user_mobile", getUserMobile() == null ? JSONObject.NULL : getUserMobile());
+        return json.toString();
     }
-} 
+}
