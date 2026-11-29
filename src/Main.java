@@ -566,11 +566,4 @@ public class Main extends Application {
             }
         }
     }
-
-    private String readLine(String message) {
-
-        System.out.print(message);
-
-        return scanner.nextLine().trim();
-    }
 }
