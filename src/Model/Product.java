@@ -1,3 +1,4 @@
+package Model;
 
 import org.json.JSONObject;
 
@@ -25,7 +26,14 @@ public class Product {
     }
 
     public Product() {
-        this("", "", "", "", 0.0, 0.0, 0.0, 0);
+        this.proId = null;
+        this.proModel = null;
+        this.proCategory = null;
+        this.proName = null;
+        this.proCurrentPrice = 0.0;
+        this.proRawPrice = 0.0;
+        this.proDiscount = 0.0;
+        this.proLikesCount = 0;
     }
 
     public String getProId() {
@@ -94,7 +102,7 @@ public class Product {
 
     @Override
     public String toString() {
-        JsonObject json = new JsonObject();
+        JSONObject json = new JSONObject();
         json.put("pro_id", proId);
         json.put("pro_model", proModel);
         json.put("pro_category", proCategory);
@@ -106,4 +114,3 @@ public class Product {
         return json.toString();
     }
 }
-
