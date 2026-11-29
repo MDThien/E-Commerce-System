@@ -1,11 +1,25 @@
+package Operation;
+
+import Model.*;
 import javax.imageio.ImageIO;
-import java.awt.*;
-import java.awt.image.BufferedImage;
+
 import java.io.*;
 import java.util.*;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
 import java.util.function.Supplier;
+
+import javafx.application.Platform;
+import javafx.embed.swing.SwingFXUtils;
+import javafx.scene.Scene;
+import javafx.scene.chart.BarChart;
+import javafx.scene.chart.CategoryAxis;
+import javafx.scene.chart.Chart;
+import javafx.scene.chart.NumberAxis;
+import javafx.scene.chart.PieChart;
+import javafx.scene.chart.ScatterChart;
+import javafx.scene.chart.XYChart;
+import javafx.scene.image.WritableImage;
+
 
 public class ProductOperation {
     private static ProductOperation instance;
@@ -89,52 +103,19 @@ public class ProductOperation {
 
     private Product parseProductFromJson(String jsonLine) {
         try {
-            String proId = getJsonString(jsonLine, "pro_id");
-            String proModel = getJsonString(jsonLine, "pro_model");
-            String proCategory = getJsonString(jsonLine, "pro_category");
-            String proName = getJsonString(jsonLine, "pro_name");
-            double currentPrice = Double.parseDouble(getJsonValue(jsonLine, "pro_current_price", "0.0"));
-            double rawPrice = Double.parseDouble(getJsonValue(jsonLine, "pro_raw_price", "0.0"));
-            double discount = Double.parseDouble(getJsonValue(jsonLine, "pro_discount", "0.0"));
-            int likesCount = Integer.parseInt(getJsonValue(jsonLine, "pro_likes_count", "0"));
-
-            return new Product(proId, proModel, proCategory, proName,
-                    currentPrice, rawPrice, discount, likesCount);
+            org.json.JSONObject json = new org.json.JSONObject(jsonLine);
+            return new Product(json.getString("pro_id"), json.getString("pro_model"),
+                    json.getString("pro_category"), json.getString("pro_name"),
+                    json.getDouble("pro_current_price"), json.getDouble("pro_raw_price"),
+                    json.getDouble("pro_discount"), json.getInt("pro_likes_count"));
         } catch (RuntimeException e) {
             return null;
         }
     }
 
-    private String getJsonString(String json, String key) {
-        String value = getJsonValue(json, key, "");
-        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
-            value = value.substring(1, value.length() - 1);
-        }
-        return value
-                .replace("\\\"", "\"")
-                .replace("\\\\", "\\")
-                .replace("\\n", "\n")
-                .replace("\\r", "\r")
-                .replace("\\t", "\t");
-    }
-
-    private String getJsonValue(String json, String key, String defaultValue) {
-        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(
-                "\\\"" + java.util.regex.Pattern.quote(key) + "\\\"\\s*:\\s*(\\\"(?:\\\\.|[^\\\"])*\\\"|[^,}]*)");
-        java.util.regex.Matcher matcher = pattern.matcher(json);
-        if (!matcher.find()) {
-            return defaultValue;
-        }
-        return matcher.group(1).trim();
-    }
-
     private File[] getRawDataFiles() {
         File rawDirectory = new File(RAW_DATA_DIR);
         File[] files = listDataFiles(rawDirectory);
-
-        if (files == null || files.length == 0) {
-            files = listDataFiles(new File("data"));
-        }
 
         return files == null ? new File[0] : files;
     }
@@ -211,7 +192,7 @@ public class ProductOperation {
                     if (firstLine) {
                         firstLine = false;
                         String lowerLine = line.toLowerCase(Locale.ROOT);
-                        if (lowerLine.contains("pro_id") || lowerLine.contains("product_id")) {
+                        if (!line.startsWith("{") && (lowerLine.contains("pro_id") || lowerLine.contains("product_id"))) {
                             continue;
                         }
                     }
@@ -332,57 +313,56 @@ public class ProductOperation {
         fxInitialized = true;
     }
 
+    // Shared by product and order reports. All JavaFX objects are created on the FX thread.
     private void saveChartAsPng(String fileName, Supplier<Chart> chartFactory) {
-        try {
-            initJavaFX();
-        } catch (RuntimeException e) {
-            reportError("ProductOperation.saveChartAsPng", e);
-            return;
-        }
-
-        Runnable saveTask = () -> {
+        initJavaFX();
+        java.util.concurrent.FutureTask<Void> task = new java.util.concurrent.FutureTask<>(() -> {
+            Chart chart = chartFactory.get();
+            chart.setAnimated(false);
+            Scene scene = new Scene(chart, 1000, 650);
+            chart.resize(1000, 650);
+            chart.applyCss();
+            chart.layout();
+            WritableImage image = scene.snapshot(null);
+            java.nio.file.Path directory = java.nio.file.Path.of(FIGURE_DIR);
+            java.nio.file.Files.createDirectories(directory);
+            java.nio.file.Path temp = java.nio.file.Files.createTempFile(directory, "chart-", ".png");
             try {
-                Chart chart = chartFactory.get();
-                chart.setAnimated(false);
-
-                Scene scene = new Scene(chart, 800, 600);
-                chart.resize(800, 600);
-                chart.applyCss();
-                chart.layout();
-
-                WritableImage image = scene.snapshot(null);
-                File outputFile = new File(FIGURE_DIR + File.separator + fileName);
-                ensureDirectoryExists(FIGURE_DIR);
-
-                boolean saved = ImageIO.write(
-                        SwingFXUtils.fromFXImage(image, null), "png", outputFile);
-                if (!saved) {
+                if (!ImageIO.write(SwingFXUtils.fromFXImage(image, null), "png", temp.toFile())) {
                     throw new IOException("No PNG writer is available.");
                 }
-            } catch (Exception e) {
-                reportError("ProductOperation.saveChartAsPng", e);
-            }
-        };
-
-        if (Platform.isFxApplicationThread()) {
-            saveTask.run();
-        } else {
-            CountDownLatch latch = new CountDownLatch(1);
-            Platform.runLater(() -> {
-                try {
-                    saveTask.run();
-                } finally {
-                    latch.countDown();
-                }
-            });
-
-            try {
-                latch.await();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                reportError("ProductOperation.saveChartAsPng", e);
-            }
+                java.nio.file.Files.move(temp, directory.resolve(fileName), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } finally { java.nio.file.Files.deleteIfExists(temp); }
+            return null;
+        });
+        if (Platform.isFxApplicationThread()) task.run();
+        else Platform.runLater(task);
+        try {
+            task.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Chart generation interrupted: " + fileName, e);
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw new IllegalStateException("Cannot save " + fileName + ": " + e.getCause(), e.getCause());
         }
+    }
+
+    void barFigure(String fileName, String title, String xLabel, String yLabel,
+                   Map<String, ? extends Number> values) {
+        saveChartAsPng(fileName, () -> {
+            CategoryAxis xAxis = new CategoryAxis();
+            NumberAxis yAxis = new NumberAxis();
+            xAxis.setLabel(xLabel);
+            yAxis.setLabel(yLabel);
+            BarChart<String, Number> chart = new BarChart<>(xAxis, yAxis);
+            chart.setTitle(title);
+            chart.setLegendVisible(false);
+            chart.setAnimated(false);
+            XYChart.Series<String, Number> series = new XYChart.Series<>();
+            values.forEach((key, value) -> series.getData().add(new XYChart.Data<>(key, value)));
+            chart.getData().add(series);
+            return chart;
+        });
     }
 
     public void generateCategoryFigure() {
