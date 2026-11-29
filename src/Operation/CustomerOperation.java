@@ -1,5 +1,6 @@
-package operation;
+package Operation;
 
+import Model.*;
 import java.util.*;
 import java.io.*;
 import java.time.LocalDateTime;
@@ -8,8 +9,6 @@ import java.time.format.DateTimeFormatter;
 import org.json.JSONObject;
 import org.json.JSONException;
 
-import model.Customer;
-import helper.CustomerListResult;
 
 public class CustomerOperation {
 
@@ -153,7 +152,7 @@ public boolean updateProfile(
 
     if (attributeName == null
             || value == null
-            || customerObject == null) {
+            || customerObject == null || customerObject.getUserId() == null) {
         return false;
     }
 
