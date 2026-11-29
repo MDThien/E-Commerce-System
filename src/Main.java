@@ -1,569 +1,173 @@
-import java.io.*;
+import Model.*;
+import Operation.*;
 import java.util.*;
+import java.util.function.IntFunction;
 
-import javafx.application.Application;
-import javafx.application.Platform;
-import javafx.stage.Stage;
-
-public class Main extends Application {
-
-    private Scanner scanner = new Scanner(System.in);
-
-    // Create OrderOperation object
-    private OrderOperation orderOperation = OrderOperation.getInstance();
-
-    private String currentCustomerId = "";
-
-    // ==========================================
-    // MAIN METHOD
-    // ==========================================
+public class Main {
+    private final IOInterface io = IOInterface.getInstance();
+    private final UserOperation users = UserOperation.getInstance();
+    private final CustomerOperation customers = CustomerOperation.getInstance();
+    private final ProductOperation products = ProductOperation.getInstance();
+    private final OrderOperation orders = OrderOperation.getInstance();
 
     public static void main(String[] args) {
-        launch(args);
-    }
-
-    @Override
-    public void start(Stage stage) {
-
-        Platform.setImplicitExit(false);
-
-        // Run console menu in a separate thread
-        Thread menuThread = new Thread(() -> {
-            try {
-                mainMenu();
-            } finally {
-                Platform.exit();
-            }
-        });
-
-        menuThread.setDaemon(false);
-        menuThread.start();
-    }
-
-    // ==========================================
-    // MAIN MENU
-    // ==========================================
-
-    public void mainMenu() {
-
-        while (true) {
-
-            System.out.println("\n========== MAIN MENU ==========");
-            System.out.println("1. Login");
-            System.out.println("2. Register");
-            System.out.println("3. Quit");
-
-            int choice = readInt("Enter your choice: ");
-
-            switch (choice) {
-
-                case 1:
-                    login();
-                    break;
-
-                case 2:
-                    register();
-                    break;
-
-                case 3:
-                    System.out.println("Goodbye!");
-                    return;
-
-                default:
-                    System.out.println("Invalid choice. Please try again.");
-            }
-        }
-    }
-
-    // ==========================================
-    // LOGIN
-    // ==========================================
-
-    private void login() {
-
-    System.out.println("\n========== LOGIN ==========");
-
-    System.out.print("Enter username and password: ");
-
-    String input = scanner.nextLine().trim();
-    String[] credentials = input.split("\\s+", 2);
-
-    if (credentials.length < 2) {
-        System.out.println("Invalid input. Please enter username and password.");
-        return;
-    }
-
-    String username = credentials[0];
-    String password = credentials[1];
-
-    User user = UserOperation.getInstance()
-            .login(username, password);
-
-    if (user == null) {
-        System.out.println("Invalid username or password.");
-        return;
-    }
-
-    System.out.println("Login successful. Welcome, "
-            + user.getUserName() + "!");
-
-    if (user instanceof Admin) {
-
-        adminMenu();
-
-    } else if (user instanceof Customer) {
-
-        Customer customer = (Customer) user;
-        currentCustomerId = customer.getUserId();
-
-        customerMenu();
-    }
-}
-
-    // ==========================================
-    // REGISTER
-    // ==========================================
-
-    private void register() {
-
-        System.out.println("\n========== REGISTER ==========");
-
-        // TODO:
-        // Connect this method to your actual registration function.
-        // Admin accounts must not be allowed to register.
-
-        System.out.println("Registration function is not connected yet.");
-    }
-
-    // ==========================================
-    // ADMIN MENU
-    // ==========================================
-
-    public void adminMenu() {
-
-        while (true) {
-
-            System.out.println("\n========== ADMIN MENU ==========");
-            System.out.println("1. Show products");
-            System.out.println("2. Add customers");
-            System.out.println("3. Show customers");
-            System.out.println("4. Show orders");
-            System.out.println("5. Generate test data");
-            System.out.println("6. Generate all statistical figures");
-            System.out.println("7. Delete all data");
-            System.out.println("8. Logout");
-
-            int choice = readInt("Enter your choice: ");
-
-            switch (choice) {
-
-                case 1:
-                    showProducts("");
-                    break;
-
-                case 2:
-                    addCustomers();
-                    break;
-
-                case 3:
-                    showCustomers();
-                    break;
-
-                case 4:
-                    showAllOrders();
-                    break;
-
-                case 5:
-                    orderOperation.generateTestOrderData();
-                    break;
-
-                case 6:
-                    generateAllStatisticalFigures();
-                    break;
-
-                case 7:
-                    deleteAllData();
-                    break;
-
-                case 8:
-                    System.out.println("Admin logged out successfully.");
-                    return;
-
-                default:
-                    System.out.println("Invalid choice. Please try again.");
-            }
-        }
-    }
-
-    // ==========================================
-    // CUSTOMER MENU
-    // ==========================================
-
-    public void customerMenu() {
-
-        while (true) {
-
-            System.out.println("\n========== CUSTOMER MENU ==========");
-            System.out.println("1. Show profile");
-            System.out.println("2. Update profile");
-            System.out.println("3. Show products");
-            System.out.println("4. Show history orders");
-            System.out.println("5. Generate all consumption figures");
-            System.out.println("6. Logout");
-
-            // Read the entire input line
-            System.out.print("Enter your choice: ");
-            String input = scanner.nextLine().trim();
-
-            String[] parts = input.split("\\s+", 2);
-
-            int choice;
-
-            try {
-                choice = Integer.parseInt(parts[0]);
-            } catch (NumberFormatException e) {
-                System.out.println("Invalid choice.");
-                continue;
-            }
-
-            switch (choice) {
-
-                case 1:
-                    showProfile();
-                    break;
-
-                case 2:
-                    updateProfile();
-                    break;
-
-                case 3:
-                    String keyword =
-                        parts.length > 1 ? parts[1] : "";
-
-                    showProducts(keyword);
-                    break;
-
-                case 4:
-                    showOrderHistory();
-                    break;
-
-                case 5:
-                    generateCustomerConsumptionFigure();
-                    break;
-
-                case 6:
-                    System.out.println("Customer logged out successfully.");
-                    currentCustomerId = "";
-                    return;
-
-                default:
-                    System.out.println("Invalid choice. Please try again.");
-            }
-        }
-    }
-
-    // ==========================================
-    // SHOW PRODUCTS
-    // ==========================================
-
-    private void showProducts(String keyword) {
-
-        System.out.println("\n========== PRODUCT LIST ==========");
-
-        File file = new File("data/products.txt");
-
-        if (!file.exists()) {
-            System.out.println("products.txt does not exist.");
-            return;
-        }
-
-        boolean found = false;
-
-        try (BufferedReader br = new BufferedReader(
-                new FileReader(file))) {
-
-            String line;
-
-            while ((line = br.readLine()) != null) {
-
-                if (keyword.isEmpty() ||
-                    line.toLowerCase().contains(keyword.toLowerCase())) {
-
-                    System.out.println(line);
-                    found = true;
-                }
-            }
-
-            if (!found) {
-                System.out.println("No products found.");
-            }
-
-        } catch (IOException e) {
-            System.out.println("Error reading products: "
-                    + e.getMessage());
-        }
-    }
-
-    // ==========================================
-    // SHOW CUSTOMERS
-    // ==========================================
-
-    private void showCustomers() {
-
-        System.out.println("\n========== CUSTOMER LIST ==========");
-
-        displayFile("data/users.txt");
-    }
-
-    // ==========================================
-    // SHOW ALL ORDERS
-    // ==========================================
-
-    private void showAllOrders() {
-
-        System.out.println("\n========== ORDER LIST ==========");
-
-        displayFile("data/orders.txt");
-    }
-
-    // ==========================================
-    // SHOW ORDER HISTORY
-    // ==========================================
-
-    private void showOrderHistory() {
-
-        System.out.println("\n========== ORDER HISTORY ==========");
-
-        int totalPages;
-
+        Main app = new Main();
         try {
-            OrderListResult firstResult =
-                orderOperation.getOrderList(currentCustomerId, 1);
-
-            totalPages = firstResult.getTotalPages();
-
-        } catch (Exception e) {
-            System.out.println("Cannot retrieve order history: "
-                    + e.getMessage());
-            return;
+            AdminOperation.getInstance().registerAdmin();
+            app.mainMenu();
+        } catch (NoSuchElementException e) {
+            app.io.printMessage("Input ended. Goodbye!");
+        } catch (RuntimeException e) {
+            app.error(e);
+        } finally {
+            app.products.shutdownJavaFX();
         }
-
-        if (totalPages == 0) {
-            System.out.println("You have no orders.");
-            return;
+    }
+    private void error(RuntimeException e) {
+        io.printErrorMessage("Operation", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+    }
+    private void result(String action, boolean ok) { io.printMessage(action + (ok ? " successful." : " failed.")); }
+    private void mainMenu() {
+        while (true) {
+            io.mainMenu();
+            String choice = io.getUserInput("Enter your choice: ", 1)[0];
+            try {
+                switch (choice) {
+                    case "1" -> login();
+                    case "2" -> register();
+                    case "3" -> { io.printMessage("Goodbye!"); return; }
+                    default -> io.printMessage("Invalid choice.");
+                }
+            } catch (NoSuchElementException e) { throw e; }
+            catch (RuntimeException e) { error(e); }
         }
-
+    }
+    private void login() {
+        String[] a = io.getUserInput("Username password: ", 2);
+        User user = users.login(a[0], a[1]);
+        if (user == null) { io.printMessage("Invalid username or password."); return; }
+        io.printMessage("Login successful. Welcome, " + user.getUserName() + "!");
+        if (user instanceof Admin) adminMenu();
+        else if (user instanceof Customer customer) customerMenu(customer);
+    }
+    private void register() {
+        String[] a = io.getUserInput("Username password email mobile: ", 4);
+        result("Registration", customers.registerCustomer(a[0],a[1],a[2],a[3]));
+    }
+    private void adminMenu() {
+        while (true) {
+            io.adminMenu();
+            String choice = io.getUserInput("Enter your choice: ",1)[0];
+            try {
+                switch (choice) {
+                    case "1" -> showProducts("", null);
+                    case "2" -> register();
+                    case "3" -> showCustomers();
+                    case "4" -> showOrders(null);
+                    case "5" -> { orders.generateTestOrderData(); io.printMessage("Test data generated."); }
+                    case "6" -> generateFigures();
+                    case "7" -> deleteAllData();
+                    case "8" -> { return; }
+                    default -> io.printMessage("Invalid choice.");
+                }
+            } catch (NoSuchElementException e) { throw e; }
+            catch (RuntimeException e) { error(e); }
+            catch (LinkageError e) { io.printErrorMessage("JavaFX", "Check JavaFX SDK/JDK compatibility: " + e.getMessage()); }
+        }
+    }
+    private void customerMenu(Customer customer) {
+        while (true) {
+            io.customerMenu();
+            String[] a = io.readLine("Enter your choice: ").split("\\s+",2);
+            try {
+                switch (a[0]) {
+                    case "1" -> io.printObject(customer);
+                    case "2" -> {
+                        String[] update = io.getUserInput("Field (user_name/user_password/user_email/user_mobile) and value: ",2);
+                        result("Update", customers.updateProfile(update[0],update[1],customer));
+                    }
+                    case "3" -> showProducts(a.length > 1 ? a[1] : "", customer);
+                    case "4" -> showOrders(customer);
+                    case "5" -> { orders.generateSingleCustomerConsumptionFigure(customer.getUserId()); io.printMessage("Saved to data/figure."); }
+                    case "6" -> { return; }
+                    default -> io.printMessage("Invalid choice.");
+                }
+            } catch (NoSuchElementException e) { throw e; }
+            catch (RuntimeException e) { error(e); }
+            catch (LinkageError e) { io.printErrorMessage("JavaFX", "Check JavaFX SDK/JDK compatibility: " + e.getMessage()); }
+        }
+    }
+    // Each list uses the same pagination navigation while retaining its role-specific actions.
+    private void browse(String role, String type, IntFunction<Page> load, String actions, java.util.function.Consumer<String[]> action) {
         int page = 1;
-
         while (true) {
-
-            OrderListResult result =
-                orderOperation.getOrderList(currentCustomerId, page);
-
-            System.out.println("\nPage " + page + " / " + totalPages);
-
-            for (Order order : result.getOrders()) {
-                System.out.println(order);
-            }
-
-            System.out.println("\nN. Next page");
-            System.out.println("P. Previous page");
-            System.out.println("Q. Back to Customer Menu");
-
-            String command = scanner.nextLine().trim();
-
-            if (command.equalsIgnoreCase("N")) {
-
-                if (page < totalPages) {
-                    page++;
-                } else {
-                    System.out.println("This is the last page.");
-                }
-
-            } else if (command.equalsIgnoreCase("P")) {
-
-                if (page > 1) {
-                    page--;
-                } else {
-                    System.out.println("This is the first page.");
-                }
-
-            } else if (command.equalsIgnoreCase("Q")) {
-                return;
-
-            } else {
-                System.out.println("Invalid command.");
+            Page p = load.apply(page);
+            io.showList(role,type,p.rows,p.current,p.total);
+            String[] cmd = io.getUserInput("N next | P previous | Q back" + actions + ": ",2);
+            switch (cmd[0].toUpperCase(Locale.ROOT)) {
+                case "Q" -> { return; }
+                case "N" -> page = Math.max(1,Math.min(p.total,p.current+1));
+                case "P" -> page = Math.max(1,p.current-1);
+                default -> action.accept(cmd);
             }
         }
     }
-
-    // ==========================================
-    // SHOW PROFILE
-    // ==========================================
-
-    private void showProfile() {
-
-        // TODO:
-        // Connect to your Customer profile method.
-
-        System.out.println("Show profile function is not connected yet.");
-    }
-
-    // ==========================================
-    // UPDATE PROFILE
-    // ==========================================
-
-    private void updateProfile() {
-
-        // TODO:
-        // Connect to your Customer update method.
-
-        System.out.println("Update profile function is not connected yet.");
-    }
-
-    // ==========================================
-    // ADD CUSTOMERS
-    // ==========================================
-
-    private void addCustomers() {
-
-        // TODO:
-        // Connect to your Customer creation method.
-
-        System.out.println("Add customers function is not connected yet.");
-    }
-
-    // ==========================================
-    // GENERATE TEST DATA
-    // ==========================================
-
-    // Uses orderOperation.generateTestOrderData()
-
-    // ==========================================
-    // GENERATE ALL STATISTICAL FIGURES
-    // ==========================================
-
-    private void generateAllStatisticalFigures() {
-
-        System.out.println("Generating statistical figures...");
-
-        Platform.runLater(() -> {
-
-            try {
-                orderOperation.generateAllCustomersConsumptionFigure();
-            } catch (Exception e) {
-                System.out.println("Error generating consumption figure: "
-                        + e.getMessage());
+    private record Page(List<?> rows, int current, int total) {}
+    private void showProducts(String keyword, Customer customer) {
+        boolean admin = customer == null;
+        browse(admin ? "admin" : "customer", "product", n -> {
+            if (keyword.isEmpty()) {
+                ProductListResult r = products.getProductList(n);
+                return new Page(r.getProductList(),r.getCurrentPage(),r.getTotalPages());
             }
-
-            try {
-                orderOperation.generateAllTop10BestSellersFigure();
-            } catch (Exception e) {
-                System.out.println("Error generating best sellers figure: "
-                        + e.getMessage());
-            }
-
+            List<Product> found = products.getProductListByKeyword(keyword);
+            int total = (found.size()+9)/10;
+            if (total == 0) return new Page(List.of(),0,0);
+            int page = Math.max(1,Math.min(n,total));
+            int start = (page-1)*10;
+            return new Page(found.subList(start,Math.min(start+10,found.size())),page,total);
+        }, admin ? " | D productId delete | I import" : " | B productId buy", cmd -> {
+            if (admin && cmd[0].equalsIgnoreCase("D")) result("Delete product",products.deleteProduct(cmd[1]));
+            else if (admin && cmd[0].equalsIgnoreCase("I")) { products.extractProductsFromFiles(); io.printMessage("Import completed."); }
+            else if (!admin && cmd[0].equalsIgnoreCase("B")) result("Order",orders.createAnOrder(customer.getUserId(),cmd[1],null));
+            else io.printMessage("Invalid command.");
         });
     }
-
-    // ==========================================
-    // GENERATE CUSTOMER CONSUMPTION FIGURE
-    // ==========================================
-
-    private void generateCustomerConsumptionFigure() {
-
-        String customerId = currentCustomerId;
-
-        Platform.runLater(() -> {
-
-            try {
-                orderOperation.generateSingleCustomerConsumptionFigure(
-                    customerId
-                );
-
-            } catch (Exception e) {
-                System.out.println("Error generating figure: "
-                        + e.getMessage());
-            }
+    private void showCustomers() {
+        browse("admin","customer",n -> {
+            CustomerListResult r = customers.getCustomerList(n);
+            return new Page(r.getCustomerList(),r.getCurrentPage(),r.getTotalPages());
+        }," | D customerId delete",cmd -> {
+            if (cmd[0].equalsIgnoreCase("D")) result("Delete customer",customers.deleteCustomer(cmd[1]));
+            else io.printMessage("Invalid command.");
         });
-
-        System.out.println("Generating your consumption figure...");
     }
-
-    // ==========================================
-    // DELETE ALL DATA
-    // ==========================================
-
+    private void showOrders(Customer customer) {
+        boolean admin = customer == null;
+        browse(admin ? "admin" : "customer","order",n -> {
+            OrderListResult r = orders.getOrderList(admin ? null : customer.getUserId(),n);
+            return new Page(r.getOrders(),r.getCurrentPage(),r.getTotalPages());
+        },admin ? " | D orderId delete" : "",cmd -> {
+            if (admin && cmd[0].equalsIgnoreCase("D")) result("Delete order",orders.deleteOrder(cmd[1]));
+            else io.printMessage("Invalid command.");
+        });
+    }
+    private void generateFigures() {
+        products.generateCategoryFigure(); products.generateDiscountFigure();
+        products.generateLikesCountFigure(); products.generateDiscountLikesCountFigure();
+        orders.generateAllCustomersConsumptionFigure(); orders.generateAllTop10BestSellersFigure();
+        CustomerListResult first = customers.getCustomerList(1);
+        for (int page = 1; page <= first.getTotalPages(); page++) {
+            for (Customer c : customers.getCustomerList(page).getCustomerList())
+                orders.generateSingleCustomerConsumptionFigure(c.getUserId());
+        }
+        io.printMessage("Figures saved to data/figure.");
+    }
     private void deleteAllData() {
-
-        System.out.println("\nWARNING: This operation will delete all orders.");
-        System.out.print("Type YES to confirm: ");
-
-        String confirmation = scanner.nextLine().trim();
-
-        if (confirmation.equalsIgnoreCase("YES")) {
-
-            orderOperation.deleteAllOrders();
-
-            System.out.println("Order data has been deleted.");
-
-        } else {
-            System.out.println("Delete operation cancelled.");
+        if (!"YES".equals(io.readLine("Delete all orders, products and customers (keep admins)? Type YES: "))) {
+            io.printMessage("Cancelled."); return;
         }
-    }
-
-    // ==========================================
-    // DISPLAY FILE
-    // ==========================================
-
-    private void displayFile(String filePath) {
-
-        File file = new File(filePath);
-
-        if (!file.exists()) {
-            System.out.println("File does not exist: " + filePath);
-            return;
-        }
-
-        try (BufferedReader br = new BufferedReader(
-                new FileReader(file))) {
-
-            String line;
-            boolean found = false;
-
-            while ((line = br.readLine()) != null) {
-                System.out.println(line);
-                found = true;
-            }
-
-            if (!found) {
-                System.out.println("File is empty.");
-            }
-
-        } catch (IOException e) {
-            System.out.println("Error reading file: "
-                    + e.getMessage());
-        }
-    }
-
-    // ==========================================
-    // INPUT HELPER
-    // ==========================================
-
-    private int readInt(String message) {
-
-        while (true) {
-
-            System.out.print(message);
-
-            String input = scanner.nextLine();
-
-            try {
-                return Integer.parseInt(input.trim());
-
-            } catch (NumberFormatException e) {
-                System.out.println("Please enter a valid number.");
-            }
-        }
+        orders.deleteAllOrders(); products.deleteAllProducts(); customers.deleteAllCustomers();
+        io.printMessage("Orders, products and customers deleted. Admins retained.");
     }
 }
